@@ -1,0 +1,6 @@
+build/
+release/
+bin/
+obj/
+*.cab
+MicrosoftEdgeWebview2Setup.exe
