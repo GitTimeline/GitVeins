@@ -3,4 +3,8 @@ release/
 bin/
 obj/
 *.cab
-MicrosoftEdgeWebview2Setup.exe
+
+GitVeins-Setup.exe
+GitVeins-Standalone-Setup.exe
+windows.log
+SHA256SUMS.txt
