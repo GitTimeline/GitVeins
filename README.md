@@ -29,10 +29,11 @@
 [What is GitVeins?](#what-is-gitveins) · [Features](#features) · [How to](#how-to) · [Requirements](#requirements) · [Quick start](#quick-start) · [Loading a history](#loading-a-history) · [Controls](#controls) · [Video rendering](#video-rendering) · [Large histories](#large-histories) · [Building and installers](#building-and-installers) · [Project layout](#project-layout) · [Data and privacy](#data-and-privacy) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Contributing](#contributing) · [License](#license)
 
 ## What is GitVeins?
+GitVeins is an advanced Git History Renderer and Commit Timeline Visualizer
 
+Turn your repository's history into animated timelines and videos, built for very large histories.
 GitVeins is a free, MIT-licensed Git history visualizer, commit graph animator and repository timeline video maker in one. It replays a repository's history as an animated graph: commits appear in order, branches grow and merge, and you can export the replay as a video.
 
-It is a single web page (`src/web/index.html`) that also ships as a Windows app (C#, WinUI 3, WebView2). Open the page in Edge or Chrome to try it with demo data, or build the Windows app to open real repositories and export video.
 
 ## Screenshots
 
