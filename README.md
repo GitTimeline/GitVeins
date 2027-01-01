@@ -34,7 +34,23 @@ GitVeins is a free, MIT-licensed Git history visualizer, commit graph animator a
 
 It is a single web page (`src/web/index.html`) that also ships as a Windows app (C#, WinUI 3, WebView2). Open the page in Edge or Chrome to try it with demo data, or build the Windows app to open real repositories and export video.
 
-## Features
+## Screenshots
+
+![GitVeins Git timeline visualizer, screenshot 1](https://github.com/GitTimeline/asssests/blob/main/Screenshot%202027-01-01%20042647.png?raw=true)
+
+
+![GitVeins repository timeline, screenshot 3](https://github.com/GitTimeline/asssests/blob/main/Screenshot%202027-01-01%20042937.png?raw=true)
+
+
+![GitVeins branch and commit visualization, screenshot 5](https://github.com/GitTimeline/asssests/blob/main/Screenshot%202027-01-01%20055542.png?raw=true)
+
+![GitVeins animated commit graph, screenshot 6](https://github.com/GitTimeline/asssests/blob/main/Screenshot%202027-01-01%20055609.png?raw=true)
+
+
+![GitVeins commit timeline view, screenshot 8](https://github.com/GitTimeline/asssests/blob/main/Screenshot%202027-01-01%20055651.png?raw=true)
+
+
+![GitVeins Git visualization, screenshot 10](https://github.com/GitTimeline/asssests/blob/main/Screenshot%202027-01-01%20055720.png?raw=true)
 
 ### Views
 
