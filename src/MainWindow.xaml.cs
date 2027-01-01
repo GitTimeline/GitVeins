@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -41,6 +42,10 @@ public sealed partial class MainWindow : Window
 
     bool busy;
 
+    // keeps the PC from sleeping during a long export
+    [DllImport("kernel32.dll")]
+    static extern uint SetThreadExecutionState(uint flags);
+
     public MainWindow()
     {
         InitializeComponent();
@@ -73,7 +78,11 @@ public sealed partial class MainWindow : Window
                 AppWindow.SetPresenter(core.ContainsFullScreenElement ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Default);
             core.WebMessageReceived += (_, e) =>
             {
-                if (e.Source.StartsWith("https://app.local/") && e.TryGetWebMessageAsString() == "openRepo") OpenRepo();
+                if (!e.Source.StartsWith("https://app.local/")) return;
+                var message = e.TryGetWebMessageAsString();
+                if (message == "openRepo") OpenRepo();
+                else if (message == "awake") SetThreadExecutionState(0x80000001);
+                else if (message == "sleep") SetThreadExecutionState(0x80000000);
             };
             await core.AddScriptToExecuteOnDocumentCreatedAsync(Bridge);
             core.Navigate("https://app.local/index.html");

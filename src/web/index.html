@@ -237,9 +237,9 @@ function frame(now){
   if(!C.length)return;
   if(extreme&&!E)buildExtreme(W/H);
   if(playing){
-    let rate=+$('speed').value;
+    let rate=window.advRate||+$('speed').value;
     if(smooth&&extreme){const d=dayAt(Math.floor(t)),end=E.days.at(-1);rate*=(end.x+end.w)/C.length*d.items.length/d.w}
-    const left=C.length-1-t,more=win.total>win.start+C.length,k=more?1:Math.min(1,left/(rate*1.6)),step=dt*Math.max(.04,rate*Math.pow(k*(2-k),2/3));
+    const left=C.length-1-t,more=win.total>win.start+C.length,k=more?1:Math.min(1,left/(rate*1.6)),step=dt*Math.max(window.advRate?0:.04,rate*Math.pow(k*(2-k),2/3));
     t=left<=step?C.length-1:t+step;
   }
   tail=t>=C.length-1?Math.min(2,tail+dt):0;
@@ -291,6 +291,7 @@ $('save').onclick=()=>{
 };
 const api=async url=>{const res=await fetch(url);if(!res.ok)throw Error(res.status===404?'Repository not found':`GitHub refused (${res.status}), maybe the rate limit`);return res.json()};
 async function loadRepo(){
+  window.histFile=null;
   const [o,r]=$('repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').split('/');
   if(!r)return $('msg').textContent='Type it as owner/repo';
   const base=`https://api.github.com/repos/${encodeURIComponent(o)}/${encodeURIComponent(r)}`;
@@ -383,9 +384,9 @@ const THEMES={
 'High Contrast':['#000000','#ffffff','#000000','#000000ee','#2a2a2a','#0066ff','#0066ff30',base],
 'Arctic':['#eef6fb','#14324a','#ffffff','#ffffffee','#d8eaf5','#2577b5','#2577b530',base]
 };
-let current='Classic Dark';
+let current='Cyberpunk';
 function applyTheme(name){
-  const th=THEMES[name]?name:'Classic Dark',v=THEMES[th];
+  const th=THEMES[name]?name:'Cyberpunk',v=THEMES[th];
   ['bg','ink','card','panel','ctl','accent','grid'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,v[i]));
   document.documentElement.style.colorScheme=parseInt(v[0].slice(1,3),16)<128?'dark':'light';
   gridColor=v[6];hues.splice(0,hues.length,...v[7]);dayColors.splice(0,dayColors.length,...(v[7]===base?deep:v[7]));
@@ -434,7 +435,7 @@ select,#q{font:inherit;color:inherit;background:var(--ctl);border:0;border-radiu
 </style>
 <div id="info" hidden></div>
 <script>
-const opt={view:'days',node:'neonbox',link:'loose',anim:'comet',color:'branch',scale:1,radius:11,glow:12,msg:true,who:true};
+const opt={view:'days',node:'card',day:'calendar',link:'curve',anim:'comet',color:'branch',scale:1,radius:9,glow:12,msg:true,who:true};
 try{Object.assign(opt,JSON.parse(localStorage.getItem('cv-opt2')))}catch{}
 const bar=document.createElement('div');bar.className='p';
 const sel=(k,label,o)=>`<span>${label} <select data-k="${k}">${Object.entries(o).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></span>`;
@@ -560,7 +561,7 @@ frame=function(now){
   g.setTransform(d,0,0,d,0,0);paint(v('--bg'),W,H);
   if(!C.length)return;
   if(!off)positions();
-  if(playing){const left=C.length-1-t,rate=+$('speed').value,k=Math.min(1,left/(rate*1.6)),step=dt*Math.max(.04,rate*Math.pow(k*(2-k),2/3));t=left<=step?C.length-1:t+step}
+  if(playing){const left=C.length-1-t,rate=window.advRate||+$('speed').value,k=Math.min(1,left/(rate*1.6)),step=dt*Math.max(window.advRate?0:.04,rate*Math.pow(k*(2-k),2/3));t=left<=step?C.length-1:t+step}
   tail=t>=C.length-1?Math.min(2,tail+dt):0;
   const n=Math.floor(t),u=t-n;if(n!==shown)feed(n);
   const a=off[n],b=off[n+1]??a,cur=a.map((x,i)=>x+(b[i]-x)*u);
@@ -602,10 +603,7 @@ cv.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
 cv.addEventListener('pointerup',e=>{
   if(Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
   const x=e.offsetX,y=e.offsetY,h=hits.findLast(h=>x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h),box=$('info');
-  box.hidden=!h;if(!h)return;
-  const c=h.c;box.textContent=`${c.author}\n${c.date.toLocaleString()}\n${R[c.row].name}\n${c.sha}\n\n${c.message}\n\n`;
-  const repo=$('repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/$/g,'');
-  if(saved&&repo){const l=document.createElement('a');l.href=`https://github.com/${repo}/commit/${c.sha}`;l.target='_blank';l.rel='noopener';l.textContent='Open on GitHub';l.style.color='var(--accent)';box.append(l)}
+  box.hidden=!h||!opt.card;if(!box.hidden)showCommit(h.c);
 });
 $('follow').addEventListener('click',()=>{panX=panY=yaw=0});
 $('q').oninput=e=>query=e.target.value.toLowerCase();
@@ -736,10 +734,10 @@ const style=()=>{
   const b=+$('bgb').value;
   Object.assign(bgEl.style,{position:'absolute',width:'100%',height:'100%',objectFit:$('bgfit').value,filter:`blur(${b}px)`,transform:`scale(${1+b/200})`,opacity:$('bgo').value/100,pointerEvents:'none'});
 };
-const clear=()=>{if(bgEl){URL.revokeObjectURL(bgEl.src);bgEl.remove();bgEl=null}};
+const clear=()=>{window.bgFile=null;if(bgEl){URL.revokeObjectURL(bgEl.src);bgEl.remove();bgEl=null}};
 $('bgf').onchange=e=>{
   const file=e.target.files[0];if(!file)return;
-  e.target.value='';clear();
+  e.target.value='';clear();window.bgFile=file;
   const video=file.type.startsWith('video/');
   const el=document.createElement(video?'video':'img');
   if(video)el.muted=el.loop=el.autoplay=el.playsInline=true;
@@ -773,7 +771,13 @@ $('png').onclick=()=>{
 #side h3{font-size:13px;margin:8px 0 0}
 #side span{display:flex;align-items:center;gap:6px}
 #side input[type=range],#side select{flex:1;min-width:0}
-#side .name{width:70px;flex:none}
+#side .name{width:70px;flex:none;margin-right:6px}
+/* previous / list / next read as one control */
+#side span:has(>.name),#side #themes{gap:2px}
+#side span:has(>.name)>button,#side #themes>button:not(#theme){flex:none;width:30px;padding-left:0;padding-right:0}
+#side span:has(>.name)>button:first-of-type,#side #themes>button:first-child{border-radius:18px 4px 4px 18px}
+#side span:has(>.name)>button:last-of-type,#side #themes>button:last-of-type{border-radius:4px 18px 18px 4px}
+#side span:has(>.name)>select,#side #themes #theme{border-radius:4px;text-overflow:ellipsis}
 #side #me{text-align:center}
 </style>
 <script>
@@ -854,7 +858,7 @@ for(const n of ['pointerup','pointercancel','lostpointercapture'])cv.addEventLis
 <script>
 {
 const LIST={classic:'Quick fade (classic)',none:'None',fade:'Slow fade',top:'From top',bottom:'From bottom',left:'From left',right:'From right',front:'From front',back:'From back',updown:'Top and bottom',mixed:'Mixed directions',link:'Smooth along link',shake:'Break and shake',pop:'Pop',bounce:'Bounce drop',flipx:'Flip sideways',flipy:'Flip over',spin:'Spin in',swing:'Swing',elastic:'Elastic',glitch:'Glitch',wipe:'Wipe',unfold:'Unfold',shatter:'Shatter assemble'};
-opt.enter??='fade';opt.dur??=.6;
+opt.enter??='fade';opt.dur??=2;
 const seen=new Map(),base=node,oldLayout=layout;
 layout=(a,b)=>{seen.clear();oldLayout(a,b)};
 node=function(c,age,ink,card){
@@ -1251,6 +1255,7 @@ const close=()=>{big?.worker.terminate();big=null};
 const oldLoad=$('file').onchange;
 $('file').onchange=async e=>{
   const input=e.target,file=input.files[0];if(!file)return;
+  window.histFile=file;
   close();
   // JSON histories saved from GitHub keep the old loader
   if((await file.slice(0,64).text()).trimStart().startsWith('{'))return oldLoad(e);
@@ -1289,7 +1294,7 @@ for(const id of ['restart','play']){
     old(e);
   };
 }
-window.seekStart=async()=>{if(big?.at)await show(0)};
+window.seekTo=async i=>{if(!big?.at)return false;await show(i);return true};
 window.nextChunk=async()=>{const h=big;if(!h?.at||!more(h))return false;await prefetch(h).job;if(!h.next?.data)return false;playing=true;swap(h);return true};
 const oldSearch=$('q').onkeydown;
 $('q').onkeydown=e=>{
@@ -1321,7 +1326,7 @@ setInterval(update,500);update();
 </script>
 <style>
 #left{white-space:nowrap;opacity:.75;align-self:center}
-#render{width:min(440px,92vw);padding:24px;border-radius:24px}
+#render{width:min(600px,92vw);box-sizing:border-box;padding:24px;border-radius:24px}
 #render h2{margin:0 0 4px;font-size:20px}
 #render .hint{margin:0 0 18px;opacity:.6;font-size:13px}
 #render h4{margin:14px 0 6px;font-size:12px;opacity:.7;text-transform:uppercase;letter-spacing:.06em}
@@ -1329,7 +1334,18 @@ setInterval(update,500);update();
 .chips{display:flex;gap:4px;background:var(--ctl);border-radius:20px;padding:4px}
 .chips button{flex:1;background:none;padding:7px 0}
 .chips button[aria-pressed=true]{background:var(--accent);color:#fff;font-weight:600}
-#rmax{width:100%;box-sizing:border-box;cursor:text}
+#render .opts{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}
+#render .opts>*{min-width:0}
+#render .wide{grid-column:1/-1}
+#render p.wide{margin:10px 0 0}
+#render:not(.adv) .advonly,#render.adv .normonly{display:none}
+#render:has(#rgo:disabled) :is(#rfix,#rlong){display:none}
+#rlong{background:var(--accent);color:#fff;font-weight:600}
+#rmax,#rhours{width:100%;box-sizing:border-box;cursor:text}
+#render{max-height:92vh}
+.range{display:flex;gap:8px}
+.range label{flex:1;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.range input{flex:1;width:0;padding:0;background:none;cursor:text}
 #rbar{width:100%;height:8px;margin-top:18px;border:0;border-radius:4px;overflow:hidden;appearance:none;background:var(--ctl)}
 #rbar::-webkit-progress-bar{background:var(--ctl)}
 #rbar::-webkit-progress-value{background:var(--accent);border-radius:4px}
@@ -1342,18 +1358,22 @@ setInterval(update,500);update();
 </style>
 <dialog id="render">
 <h2>Render video</h2>
-<p class="hint">Uses the current view, style, theme and speed, from commit 1.</p>
+<p class="hint">Uses the current view, style, theme and speed.</p>
 <div class="opts">
-<h4>Resolution</h4>
-<select id="rres"><option value="1920">1080p</option><option value="2560">2K</option><option value="3840">4K</option></select>
-<h4>Frames per second</h4>
-<select id="rfps"><option>24</option><option selected>30</option><option>60</option></select>
-<h4>Video length limit (minutes, 0 = everything)</h4>
-<input id="rmax" type="number" min="0" step="any" value="0">
+<div class="chips wide"><button id="tnorm" aria-pressed="true">Render</button><button id="tadv" aria-pressed="false">Advanced render</button></div>
+<div><h4>Format</h4><select id="rfmt"><option value="mp4">MP4</option><option value="mkv">MKV</option><option value="webm">WebM</option><option value="mov">MOV</option></select></div>
+<div><h4>Resolution</h4><select id="rres"><option value="1920">1080p</option><option value="2560">2K</option><option value="3840">4K</option></select></div>
+<div><h4>Frames per second</h4><select id="rfps"><option>24</option><option selected>30</option><option>60</option></select></div>
+<div class="normonly"><h4>Length limit (minutes, 0 = all)</h4><input id="rmax" type="number" min="0" step="any" value="0"></div>
+<div class="advonly"><h4>Target hours (0 = current speed)</h4><input id="rhours" type="number" min="0" max="60" step="any" value="0"></div>
+<div class="wide"><h4>Commits</h4><div class="range"><label>Start from <input id="rfrom" type="number" min="1" placeholder="1"></label><label>End at <input id="rto" type="number" min="1" placeholder="last"></label></div></div>
+<p class="hint wide advonly">For very long videos. Choose an empty folder: progress is saved every few seconds at first, then every minute.<br><b>App closed or PC restarted?</b> Click Repair export and select the same folder.<br>For videos over 10 hours, choose MKV.</p>
+<dialog id="rask"><h2>Unfinished export detected</h2><p id="rasktext"></p><form method="dialog" class="actions"><button value="no">Cancel</button><button value="yes">Continue</button></form></dialog>
+<p class="hint wide" id="rsize"></p>
 </div>
 <progress id="rbar" max="100" value="0"></progress>
 <p id="rmsg"></p>
-<div class="actions"><button id="rstop">Close</button><button id="rgo">Render</button></div>
+<div class="actions"><button id="rstop">Close</button><button id="rfix" class="advonly">Repair export</button><button id="rgo" class="normonly">Render</button><button id="rlong" class="advonly">Start long export</button></div>
 </dialog>
 <script>
 for(const sel of document.querySelectorAll('#render select')){
@@ -1371,40 +1391,28 @@ const join=list=>{const out=new Uint8Array(list.reduce((n,a)=>n+a.length,0));let
 const el=(id,...data)=>{const d=join(data.map(x=>typeof x==='number'?Uint8Array.from(bytes(x)):typeof x==='string'?new TextEncoder().encode(x):x));return join([Uint8Array.from(bytes(id)),Uint8Array.from([1,...bytes(d.length,7)]),d])};
 const float=v=>{const a=new Uint8Array(8);new DataView(a.buffer).setFloat64(0,v);return a};
 
-let running=false,stop=false;
-const button=Object.assign(document.createElement('button'),{textContent:'Render'});
-$('edit').before(button);
-button.onclick=()=>$('render').showModal();
-$('render').oncancel=e=>{if(running)e.preventDefault()};
-$('rstop').onclick=()=>running?stop=true:$('render').close();
-const pause=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=r;c.port2.postMessage(0)});
-const clock=s=>`${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m ${Math.floor(s%60)}s`;
-
-async function render(){
-  if(!window.VideoEncoder||!window.showSaveFilePicker)return $('rmsg').textContent='Video export needs the app, Edge or Chrome';
-  const W=+$('rres').value,H=W*9/16,fps=+$('rfps').value,scale=W/1280,limit=(+$('rmax').value||0)*60*fps;
-  const config={width:W,height:H,framerate:fps,bitrate:Math.round(W*H*fps*.13)};
-  let codec;
-  for(const c of ['avc1.640034','vp09.00.51.08'])if((await VideoEncoder.isConfigSupported({...config,codec:c})).supported){codec=c;break}
-  if(!codec)return $('rmsg').textContent='This PC cannot encode that resolution';
-  let file;
-  try{file=await(await showSaveFilePicker({suggestedName:'timeline.mkv',types:[{description:'Video',accept:{'video/x-matroska':['.mkv']}}]})).createWritable()}catch{return}
-
-  running=true;stop=false;window.rendering=true;$('rgo').disabled=true;$('rstop').textContent='Cancel';
-  const view=$('view'),oldStyle=view.style.cssText,realNow=performance.now,realRAF=window.requestAnimationFrame,ratio=Object.getOwnPropertyDescriptor(window,'devicePixelRatio');
-  const feedH=Math.min(400,+$('size').value),viewH=720-feedH,started=Date.now();
-  let now=performance.now(),error,header=false,durationAt=0,position=0,cluster=[],clusterTime=0,frames=0,encoder;
+// MKV / WebM with a seek head and cue index, so players can jump anywhere
+function matroska(file,{W,H,fps,codec,webm}){
+  let position=0,segment=0,durationAt=0,cluster=[],clusterTime=0,header=false,infoAt=0,tracksAt=0;
+  const cues=[],u=n=>Uint8Array.from(bytes(n,8));
   const write=async a=>{await file.write(a);position+=a.length};
-  const flush=async()=>{if(cluster.length)await write(el(0x1F43B675,el(0xE7,Uint8Array.from(bytes(clusterTime,6))),...cluster));cluster=[]};
-  const queue=[];
-  const drain=async()=>{
-    while(queue.length){
-      const {chunk,meta}=queue.shift(),time=Math.round(chunk.timestamp/1000),key=chunk.type==='key';
+  const head=cuesAt=>el(0x114D9B74,...[[0x1C53BB6B,cuesAt],[0x1549A966,infoAt],[0x1654AE6B,tracksAt]].map(([id,at])=>el(0x4DBB,el(0x53AB,Uint8Array.from(bytes(id))),el(0x53AC,u(at)))));
+  const flush=async()=>{
+    if(!cluster.length)return;
+    cues.push(el(0xBB,el(0xB3,u(clusterTime)),el(0xB7,el(0xF7,1),el(0xF1,u(position-segment)))));
+    await write(el(0x1F43B675,el(0xE7,u(clusterTime)),join(cluster)));cluster=[];
+  };
+  return{
+    async add(chunk,meta){
+      const time=Math.round(chunk.timestamp/1000),key=chunk.type==='key';
       if(!header){
         header=true;
-        await write(el(0x1A45DFA3,el(0x4282,'matroska'),el(0x4287,4),el(0x4285,2)));
+        await write(el(0x1A45DFA3,el(0x4282,webm?'webm':'matroska'),el(0x4287,4),el(0x4285,2)));
         await write(Uint8Array.from([0x18,0x53,0x80,0x67,1,255,255,255,255,255,255,255]));
+        segment=position;
         const info=el(0x1549A966,el(0x2AD7B1,1000000),el(0x4489,float(0)));
+        infoAt=head(0).length;tracksAt=infoAt+info.length;
+        await write(head(0));
         durationAt=position+info.length-8;await write(info);
         const extra=meta?.decoderConfig?.description;
         await write(el(0x1654AE6B,el(0xAE,el(0xD7,1),el(0x73C5,1),el(0x83,1),el(0x86,codec[0]==='a'?'V_MPEG4/ISO/AVC':'V_VP9'),
@@ -1414,23 +1422,126 @@ async function render(){
       const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);
       const rel=time-clusterTime;
       cluster.push(el(0xA3,Uint8Array.from([0x81,rel>>8&255,rel&255,key?0x80:0]),data));
+    },
+    async finish(frames){
+      if(!header)return;
+      await flush();
+      const cuesAt=position-segment;
+      await write(el(0x1C53BB6B,join(cues)));
+      const patch=(at,data)=>file.write({type:'write',position:at,data});
+      await patch(durationAt,float(frames*1000/fps));
+      await patch(segment,head(cuesAt));
+      await patch(segment-8,Uint8Array.from([1,...bytes(position-segment,7)]));
     }
   };
+}
+// MP4 / MOV: frames go straight to disk, the index (moov) is written at the end
+function mpeg4(file,{W,H,fps,mov}){
+  let position=0,mdat=0,extra;
+  const sizes=[],offsets=[],keys=[],shifts=[];
+  const text=t=>new TextEncoder().encode(t),be=(n,len=4)=>Uint8Array.from(bytes(n,len)),zero=n=>new Uint8Array(n);
+  const box=(type,...parts)=>{const d=join(parts);return join([be(d.length+8),text(type),d])};
+  const table=(values,size=4)=>{const a=new Uint8Array(values.length*size),v=new DataView(a.buffer);values.forEach((x,i)=>size===8?v.setBigUint64(i*8,BigInt(x)):v.setUint32(i*4,x>>>0));return a};
+  const write=async a=>{await file.write(a);position+=a.length};
+  const matrix=table([65536,0,0,0,65536,0,0,0,0x40000000]);
+  return{
+    async add(chunk,meta){
+      if(!mdat){
+        await write(box('ftyp',text(mov?'qt  ':'isom'),be(512),text(mov?'qt  ':'isomiso2avc1mp41')));
+        mdat=position;
+        await write(join([be(1),text('mdat'),zero(8)]));
+      }
+      const d=meta?.decoderConfig?.description;
+      if(d)extra=new Uint8Array(d.buffer||d,d.byteOffset||0,d.byteLength).slice();
+      const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);
+      shifts.push((Math.round(chunk.timestamp*fps/1e6)-sizes.length)*1000);
+      offsets.push(position);sizes.push(data.length);
+      if(chunk.type==='key')keys.push(sizes.length);
+      await write(data);
+    },
+    async finish(){
+      const n=sizes.length;if(!n)return;
+      const end=position,unit=n*1000>0xffffffff?1:1000,scale=fps*unit,time=n*unit;
+      const full=(type,...parts)=>box(type,zero(4),...parts);
+      const avc1=box('avc1',zero(6),be(1,2),zero(16),be(W,2),be(H,2),be(0x480000),be(0x480000),zero(4),be(1,2),zero(32),be(24,2),be(65535,2),box('avcC',extra));
+      const stbl=box('stbl',full('stsd',be(1),avc1),full('stts',table([1,n,unit])),
+        box('ctts',be(0x01000000),be(n),table(shifts.flatMap(x=>[1,x*unit/1000]))),
+        full('stss',be(keys.length),table(keys)),full('stsc',table([1,1,1,1])),
+        full('stsz',be(0),be(n),table(sizes)),full('co64',be(n),table(offsets,8)));
+      const minf=box('minf',box('vmhd',be(1),zero(8)),box('dinf',full('dref',be(1),box('url ',be(1)))),stbl);
+      const mdia=box('mdia',full('mdhd',zero(8),be(scale),be(time),be(0x55c4,2),zero(2)),full('hdlr',zero(4),text('vide'),zero(12),text('Video\0')),minf);
+      const tkhd=box('tkhd',be(3),zero(8),be(1),zero(4),be(time),zero(16),matrix,be(W*65536),be(H*65536));
+      const mvhd=full('mvhd',zero(8),be(scale),be(time),be(65536),be(256,2),zero(10),matrix,zero(24),be(2));
+      await write(box('moov',mvhd,box('trak',tkhd,mdia)));
+      await file.write({type:'write',position:mdat+8,data:be(end-mdat,8)});
+    }
+  };
+}
+
+let running=false,stop=false;
+const button=Object.assign(document.createElement('button'),{textContent:'Render'});
+$('edit').before(button);
+button.onclick=()=>{$('tnorm').click();$('render').showModal()};
+const advanced=Object.assign(document.createElement('button'),{textContent:'Advanced render'});
+$('edit').before(advanced);
+advanced.onclick=()=>{$('tadv').click();$('render').showModal()};
+$('render').oncancel=e=>{if(running)e.preventDefault()};
+$('rstop').onclick=()=>running?stop=true:$('render').close();
+const pause=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=r;c.port2.postMessage(0)});
+const clock=s=>`${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m ${Math.floor(s%60)}s`;
+
+async function render(adv){
+  if(!window.VideoEncoder||!window.showSaveFilePicker)return $('rmsg').textContent='Video export needs the app, Edge or Chrome';
+  const W=+$('rres').value,H=W*9/16,fps=+$('rfps').value,scale=W/1280,limit=adv?adv.m.hours*3600*fps:(+$('rmax').value||0)*60*fps;
+  const fmt=$('rfmt').value,iso=fmt==='mp4'||fmt==='mov';
+  const total=win.total||C.length,from=Math.floor(+$('rfrom').value||1),to=Math.min(total,Math.floor(+$('rto').value||total));
+  if(from<1||from>to)return $('rmsg').textContent=`Pick a range between 1 and ${total}, start before end`;
+  const start=from-1,end=to-1;
+  const config={width:W,height:H,framerate:fps,bitrate:Math.round(W*H*fps*.13)};
+  const H264='avc1.640034',VP9='vp09.00.51.08';
+  let codec;
+  for(const c of iso?[H264]:fmt==='webm'?[VP9]:[H264,VP9])if((await VideoEncoder.isConfigSupported({...config,codec:c})).supported){codec=c;break}
+  if(!codec)return $('rmsg').textContent='This PC cannot encode this format at that resolution. Try another one';
+  const mime={mp4:'video/mp4',mkv:'video/x-matroska',webm:'video/webm',mov:'video/quicktime'}[fmt];
+  let file;
+  if(!adv)try{file=await(await showSaveFilePicker({suggestedName:`timeline-${from}-${to}.${fmt}`,types:[{description:'Video',accept:{[mime]:['.'+fmt]}}]})).createWritable()}catch{return}
+
+  running=true;stop=false;window.rendering=true;$('rgo').disabled=true;$('rstop').textContent='Cancel';
+  const view=$('view'),oldStyle=view.style.cssText,realNow=performance.now,realRAF=window.requestAnimationFrame,ratio=Object.getOwnPropertyDescriptor(window,'devicePixelRatio');
+  const feedH=opt.feed?Math.min(400,+$('size').value):0,glass=opt.feedGlass&&feedH>0,viewH=glass?720:720-feedH,started=Date.now();
+  let now=performance.now(),error,frames=0,encoder,savedAt=Date.now();
+  const muxer=adv?null:iso?mpeg4(file,{W,H,fps,mov:fmt==='mov'}):matroska(file,{W,H,fps,codec,webm:fmt==='webm'});
+  const queue=[];
+  const drain=async()=>{while(queue.length){const {chunk,meta}=queue.shift();await (adv||muxer).add(chunk,meta)}};
   const out=new OffscreenCanvas(W,H),x=out.getContext('2d');
   try{
     encoder=new VideoEncoder({output:(chunk,meta)=>queue.push({chunk,meta}),error:e=>error=e});
-    encoder.configure({...config,codec});
+    encoder.configure(codec===H264?{...config,codec,avc:{format:'avc'}}:{...config,codec});
     // fixed layout and a clock that moves exactly one frame at a time
     window.requestAnimationFrame=cb=>cb===frame||cb===classicFrame?0:realRAF.call(window,cb);
     await new Promise(r=>realRAF.call(window,r));
     performance.now=()=>now;
     Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:()=>scale});
     view.style.cssText=`flex:none;width:1280px;height:${viewH}px;overflow:hidden;margin:0`;
-    await seekStart();
-    t=0;shown=-1;free=false;playing=true;last=now;
-    let hold=fps*2;
+    const seek=async()=>{if(!await seekTo(start))t=start};
+    await seek();
+    shown=-1;free=false;playing=false;last=now;
+    // let the camera settle on the first commit before recording
+    if(start)for(let i=0;i<100;i++){now+=50;frame(now);if(i%10===9)await pause()}
+    else t=0;
+    let hold=fps*2,done0;
+    const saved=adv?.m.state,list=()=>extreme&&E?E.list:C;
+    if(saved){
+      if(!await seekTo(Math.floor(saved.pos)))t=0;
+      t=saved.pos-win.start;tops=saved.tops.slice();shown=-1;playing=false;frame(now);
+      const a=list()[Math.floor(t)];
+      cam={x:a.x+saved.dx,y:(a.top||0)+saved.dy,s:saved.s};
+      tail=saved.tail;scrollV=saved.scrollV;lastCam=cam.x;hold=saved.hold;frames=adv.m.frames;
+    }
+    playing=true;
     while(!stop&&(!limit||frames<limit)){
       now+=1000/fps;frame(now);
+      if(win.start+t>=end){t=end-win.start;playing=false;frame(now)}
       const video=bgEl?.tagName==='VIDEO'&&bgEl;
       if(video&&video.duration){video.pause();await new Promise(r=>{video.onseeked=r;video.currentTime=(frames/fps)%video.duration;setTimeout(r,500)})}
       const css=getComputedStyle(document.documentElement);
@@ -1443,7 +1554,14 @@ async function render(){
       }
       x.drawImage(cv,0,0);
       x.setTransform(scale,0,0,scale,0,viewH*scale);x.font='14px "Segoe UI",sans-serif';
-      [...$('feed').children].slice(-Math.floor(feedH/21)).forEach((row,i,a)=>{
+      if(glass){
+        const top=(720-feedH)*scale,high=feedH*scale;
+        x.save();x.setTransform(1,0,0,1,0,0);x.beginPath();x.rect(0,top,W,high);x.clip();
+        x.filter=`blur(${opt.feedBlur*scale}px)`;x.drawImage(out,0,0);x.filter='none';
+        x.globalAlpha=opt.feedAlpha/100;x.fillStyle=css.getPropertyValue('--card');x.fillRect(0,top,W,high);x.restore();
+        x.setTransform(scale,0,0,scale,0,(720-feedH)*scale);
+      }
+      if(feedH)[...$('feed').children].slice(-Math.floor(feedH/21)).forEach((row,i,a)=>{
         const y=feedH-(a.length-i)*21;
         x.fillStyle=row.style.borderColor;x.fillRect(0,y,4,21);
         x.fillStyle=css.getPropertyValue('--ink');x.fillText(row.textContent.replace(row.firstChild.textContent,row.firstChild.textContent+'  '),14,y+15,1250);
@@ -1453,28 +1571,173 @@ async function render(){
       while(encoder.encodeQueueSize>4&&!error)await pause();
       if(error)throw error;
       await drain();
-      if(t>=C.length-1&&!await nextChunk()&&--hold<=0)break;
+      // save every 5 seconds at first, every minute once the video passes 10 minutes
+      if(adv&&frames%(fps*2)===0&&Date.now()-savedAt>=(frames<fps*600?5000:60000)){
+        savedAt=Date.now();
+        await encoder.flush();await drain();
+        const a=list()[Math.floor(t)];
+        await adv.commit(frames,{pos:win.start+t,dx:cam.x-a.x,dy:cam.y-(a.top||0),s:cam.s,tops,tail,scrollV,hold});
+      }
+      if((win.start+t>=end-1e-6||(t>=C.length-1&&!await nextChunk()))&&--hold<=0)break;
       if(frames%10===0){
-        const total=win.total||C.length,done=Math.max((win.start+t)/Math.max(1,total-1),limit?frames/limit:0);
-        const spent=(Date.now()-started)/1000;
+        const done=Math.min(1,Math.max((win.start+t-start)/Math.max(1,end-start),limit?frames/limit:0));
+        const spent=(Date.now()-started)/1000;done0??=done;
         $('rbar').value=done*100;
-        $('rmsg').textContent=`${(done*100).toFixed(1)}% · video so far ${clock(frames/fps)} · Remaining: ${shortTime(spent/done-spent||0)}`;
+        $('rmsg').textContent=`${(done*100).toFixed(1)}% · video so far ${clock(frames/fps)} · Remaining: ${shortTime(spent*(1-done)/(done-done0)||0)}`;
         await pause();
       }
     }
-    await encoder.flush();await drain();await flush();
-    if(header)await file.write({type:'write',position:durationAt,data:float(frames*1000/fps)});
-    await file.close();
+    await encoder.flush();await drain();
+    if(!adv){await muxer.finish(frames);await file.close()}
+    else if(stop)await adv.cancel();
+    else{await adv.commit(frames);await adv.join()}
     if(!stop)$('rbar').value=100;
-    $('rmsg').textContent=`${stop?'Cancelled, partial video saved':'Done, video saved'} (${clock(frames/fps)})`;
-  }catch(e){$('rmsg').textContent='Render failed: '+e.message;await file.abort().catch(()=>{})}
+    $('rmsg').textContent=`${stop?(adv?'Stopped. Use Repair export to continue':'Cancelled, partial video saved'):'Done, video saved'} (${clock(frames/fps)})`;
+  }catch(e){$('rmsg').textContent='Render failed: '+e.message;await (adv?adv.cancel():file.abort()).catch(()=>{})}
   if(encoder&&encoder.state!=='closed')encoder.close();
   performance.now=realNow;window.requestAnimationFrame=realRAF;view.style.cssText=oldStyle;
   if(ratio)Object.defineProperty(window,'devicePixelRatio',ratio);
   running=window.rendering=false;playing=false;$('play').textContent='Play';$('rgo').disabled=false;$('rstop').textContent='Close';
   last=performance.now();realRAF.call(window,frame);
 }
-$('rgo').onclick=render;
+$('rgo').onclick=()=>render();
+
+// Advanced render: finished 2 minute parts on disk, joined into one video at the end
+const MANIFEST='gitveins-project.json',partName=i=>`part-${String(i).padStart(5,'0')}.gvp`;
+const total=()=>win.total||C.length;
+function project(dir,m){
+  let part=null;
+  const save=async()=>{const w=await(await dir.getFileHandle(MANIFEST,{create:true})).createWritable();await w.write(JSON.stringify(m));await w.close()};
+  return{m,save,
+    // record: 4 bytes length, 1 byte key flag, frame data
+    async add(chunk,meta){
+      const d=meta?.decoderConfig?.description;
+      if(d&&!m.desc)m.desc=[...new Uint8Array(d.buffer||d,d.byteOffset||0,d.byteLength)];
+      part??=await(await dir.getFileHandle(partName(m.parts),{create:true})).createWritable();
+      const a=new Uint8Array(5+chunk.byteLength);
+      new DataView(a.buffer).setUint32(0,chunk.byteLength);a[4]=chunk.type==='key'?1:0;chunk.copyTo(a.subarray(5));
+      await part.write(a);
+    },
+    async commit(frames,state){
+      if(!part)return;
+      await part.close();part=null;m.parts++;m.frames=frames;
+      if(state)m.state=state;else m.rendered=true;
+      await save();
+    },
+    async cancel(){await part?.abort();part=null},
+    async join(){
+      const file=await(await dir.getFileHandle(`gitveins-${m.from}-${m.to}.${m.fmt}`,{create:true})).createWritable();
+      const o={W:m.W,H:m.W*9/16,fps:m.fps,mov:m.fmt==='mov',webm:m.fmt==='webm',codec:m.codec};
+      const mux=m.fmt==='mp4'||m.fmt==='mov'?mpeg4(file,o):matroska(file,o);
+      const meta=m.desc&&{decoderConfig:{description:Uint8Array.from(m.desc)}};
+      let frame=0;
+      for(let i=0;i<m.parts;i++){
+        const blob=await(await dir.getFileHandle(partName(i))).getFile();
+        let buf=new Uint8Array(0),pos=0;
+        const take=async n=>{
+          if(buf.length<n){const next=new Uint8Array(await blob.slice(pos,pos+Math.max(n,16<<20)).arrayBuffer());pos+=next.length;buf=join([buf,next])}
+          const part=buf.subarray(0,n);buf=buf.subarray(n);return part;
+        };
+        for(let at=0;at<blob.size;frame++){
+          const head=await take(5),key=head[4],size=new DataView(head.buffer,head.byteOffset).getUint32(0),data=await take(size);
+          await mux.add({timestamp:Math.round(frame*1e6/m.fps),type:key?'key':'delta',byteLength:size,copyTo:d=>d.set(data)},meta);
+          at+=5+size;
+        }
+        $('rbar').value=(i+1)/m.parts*100;$('rmsg').textContent=`Joining parts ${i+1}/${m.parts}`;
+      }
+      await mux.finish(frame);await file.close();
+      m.done=true;await save();
+      for(let i=0;i<m.parts;i++)await dir.removeEntry(partName(i));
+      for(const name of [m.history,m.bg?.name])if(name)await dir.removeEntry(name).catch(()=>{});
+    }};
+}
+async function keep(dir,name,file){
+  const w=await(await dir.getFileHandle(name,{create:true})).createWritable();
+  await file.stream().pipeTo(w);
+}
+const stored=async(dir,name)=>(await dir.getFileHandle(name)).getFile();
+const ask=text=>new Promise(done=>{const d=$('rask');$('rasktext').textContent=text;d.returnValue='no';d.onclose=()=>done(d.returnValue==='yes');d.showModal()});
+// load the history and background saved in the export folder
+async function restore(dir,m){
+  if(m.history){
+    $('rmsg').textContent='Loading the saved history…';
+    const file=await stored(dir,m.history);
+    win.total=-1;
+    await $('file').onchange({target:{files:[file],value:''}});
+    for(let i=0;i<6000&&total()!==m.total;i++)await new Promise(r=>setTimeout(r,100));
+  }
+  if(m.bg){
+    $('bgf').onchange({target:{files:[await stored(dir,m.bg.name)],value:''}});
+    for(const id of ['bgb','bgo','bgfit'])$(id).value=m.bg[id];
+    $('bgb').oninput();
+    await new Promise(r=>setTimeout(r,1500));
+  }
+}
+async function long(repair){
+  if(!window.VideoEncoder||!window.showDirectoryPicker)return $('rmsg').textContent='Long export needs the app, Edge or Chrome';
+  if(!repair&&!C.length)return $('rmsg').textContent='Load the history first';
+  let dir,m,lock;
+  try{dir=await showDirectoryPicker({mode:'readwrite'})}catch{return}
+  try{
+    const old=await dir.getFileHandle(MANIFEST).then(h=>h.getFile()).then(f=>f.text()).then(JSON.parse).catch(()=>null);
+    if(repair){
+      if(!old)throw Error('No long export found in this folder');
+      if(old.done)throw Error('This export is already complete');
+      m=old;
+      if(!await ask(`${Math.floor(m.state?Math.max(0,m.state.pos-m.from+1)*100/Math.max(1,m.to-m.from):m.rendered?100:0)}% of the commits are done (${clock(m.frames/m.fps)} of video saved). Continue?`))return;
+      if(!m.rendered){
+        await restore(dir,m);
+        if(m.total!==total())throw Error('Load the same history used for this export');
+      }
+      Object.assign(opt,m.opt);applyTheme(m.theme);extreme=m.extreme;smooth=m.smooth;
+      for(const id of ['size','limit'])$(id).value=m.ui[id];
+      for(const [id,v] of [['rres',m.W],['rfps',m.fps],['rfmt',m.fmt]])$(id).value=v;
+    }else{
+      if(old&&!old.done)throw Error('This folder has an unfinished export. Use Repair export or choose another folder');
+      const from=Math.floor(+$('rfrom').value||1),to=Math.min(total(),Math.floor(+$('rto').value||total()));
+      if(from<1||from>=to)throw Error('Pick a valid commit range');
+      const hours=Math.min(60,+$('rhours').value||0),fmt=$('rfmt').value,W=+$('rres').value;
+      m={from,to,hours,fmt,W,fps:+$('rfps').value,rate:hours?(to-from)/(hours*3600):+$('speed').value,
+        codec:fmt==='webm'?'vp09.00.51.08':'avc1.640034',total:total(),parts:0,frames:0,
+        opt:{...opt},theme:current,extreme,smooth,ui:{size:$('size').value,limit:$('limit').value}};
+    }
+    const job=project(dir,m);
+    if(m.rendered){await job.join();return $('rmsg').textContent='Done, video saved'}
+    if(!repair){
+      $('rmsg').textContent='Preparing the export folder…';
+      if(window.histFile){await keep(dir,'gitveins-history.history',window.histFile);m.history='gitveins-history.history'}
+      if(window.bgFile){
+        const name='gitveins-background'+(window.bgFile.name.match(/\.\w+$/)?.[0]||'');
+        await keep(dir,name,window.bgFile);
+        m.bg={name,bgb:$('bgb').value,bgo:$('bgo').value,bgfit:$('bgfit').value};
+      }
+    }
+    await job.save();
+    $('rfrom').value=m.from;$('rto').value=m.to;
+    lock=await navigator.wakeLock?.request('screen').catch(()=>null);
+    window.advRate=m.rate;
+    window.chrome?.webview?.postMessage('awake');
+    await render(job);
+  }catch(e){$('rmsg').textContent=e.message}
+  finally{window.chrome?.webview?.postMessage('sleep');window.advRate=0;lock?.release()}
+}
+for(const [id,on] of [['tnorm',false],['tadv',true]])$(id).onclick=()=>{
+  $('render').classList.toggle('adv',on);
+  $('tnorm').setAttribute('aria-pressed',!on);$('tadv').setAttribute('aria-pressed',on);
+  estimate();
+};
+$('rlong').onclick=()=>long(false);
+$('rfix').onclick=()=>long(true);
+
+// estimate from the target bitrate; real files are often smaller
+function estimate(){
+  const W=+$('rres').value,fps=+$('rfps').value,adv=$('render').classList.contains('adv');
+  const n=(+$('rto').value||total())-(+$('rfrom').value||1),natural=Math.max(0,n)/+$('speed').value;
+  const cap=+$('rmax').value*60,sec=adv?(Math.min(60,+$('rhours').value)*3600||natural):cap?Math.min(cap,natural):natural;
+  const gb=W*W*9/16*fps*.13*sec/8e9;
+  $('rsize').textContent=C.length?`Estimated: ${(sec/3600).toFixed(1)} h, about ${gb.toFixed(1)} GB${adv?` (keep ${(gb*2.1).toFixed(0)} GB free)`:''}`:'';
+}
+setInterval(()=>$('render').open&&!running&&estimate(),500);
 }
 </script>
 <style>
@@ -1494,7 +1757,7 @@ $('brand').replaceChildren(a,Object.assign(document.createElement('span'),{class
 {
 // where nodes start to appear, and how far they travel while fading in
 let after=$('side').querySelector('input[aria-label="Appear time"]').parentNode;
-for(const [key,name,min,max,value] of [['early','Appear at',69,100,69],['travel','Fade distance',0,50,0]]){
+for(const [key,name,min,max,value] of [['early','Appear at',69,100,95],['travel','Fade distance',0,50,36]]){
   opt[key]??=value;
   const row=document.createElement('span'),input=document.createElement('input'),shown=document.createElement('small'),label=()=>+opt[key]===min?'Off':opt[key]+'%';
   Object.assign(input,{type:'range',min,max,step:1,value:opt[key]});input.setAttribute('aria-label',name);
@@ -1504,5 +1767,163 @@ for(const [key,name,min,max,value] of [['early','Appear at',69,100,69],['travel'
 }
 }
 </script>
+<style>
+#info{white-space:normal;box-sizing:border-box;padding:16px;border-style:solid;line-height:1.45}
+#info header{display:flex;align-items:center;gap:10px}
+#info .who{flex:1;min-width:0}
+#info .who b{display:block;font-size:16px}
+#info small{opacity:.7}
+#info .face{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;border:2px solid currentColor}
+#info .x{background:none;padding:4px 10px;font-size:18px}
+#info .chips2{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#info .chips2>*{font-size:12px;border:1px solid;border-radius:20px;padding:3px 10px;background:none}
+#info h4{margin:0 0 6px;font-size:15px}
+#info p{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere;opacity:.85}
+#side input[type=color]{width:44px;height:30px;padding:2px}
+#fold{position:fixed;right:8px;bottom:12px;z-index:6;width:30px;height:30px;min-height:0;padding:0;display:grid;place-items:center;background:var(--ctl);border-radius:50%;opacity:.7}
+#fold:hover,#fold:focus-visible{opacity:1}
+#fold svg{transition:transform .2s}
+#fold[aria-expanded=false] svg{transform:rotate(180deg)}
+</style>
+<script>
+{
+// name: [background, second background, text, border ('' = commit colour), border px, corners, blur, opacity %, extra]
+const T='var(--card)',I='var(--ink)';
+const CARDS={
+glass:['Glass',T,T,I,'',1,18,18,55],
+frost:['Frost','#ffffff','#dbe8f5','#14233a','#ffffff',1,20,30,62],
+midnight:['Midnight','#0b1024','#171d3d','#eef1ff','#5b6cf0',1,16,14,80],
+paper:['Paper','#fdfaf2','#f3ecd9','#2b2620','#c9bc9b',1,4,0,100],
+neon:['Neon','#080a14','#080a14','#eef','',2,16,10,80,'glow'],
+outline:['Outline',T,T,I,'',3,10,6,35],
+terminal:['Terminal','#06110a','#06110a','#b8f5c2','#2f9e52',1,6,6,90,'mono'],
+aurora:['Aurora','#123b4a','#3b1f5c','#f0fbff','#5ee0c0',1,22,24,70],
+sunset:['Sunset','#6b2140','#b4552d','#fff1e6','#ffb27a',1,18,16,75],
+ocean:['Ocean','#06364a','#0b5f7a','#e4f8ff','#49c6e5',1,16,18,72],
+forest:['Forest','#10281b','#27503a','#e8f7ec','#6cc48c',1,14,16,78],
+candy:['Candy','#ffd9ec','#d9e4ff','#40204a','#ff7fbf',2,26,20,72],
+mono:['Mono','#141414','#141414','#f4f4f4','#f4f4f4',1,0,8,90,'mono'],
+blueprint:['Blueprint','#0d2a4a','#143a63','#e3f1ff','#8cc4ff',1,2,8,85,'dashed'],
+amber:['Amber','#1c1204','#33220a','#ffd27a','#d99a1e',1,10,12,85],
+stripe:['Side stripe',T,T,I,'',1,12,14,85,'stripe'],
+band:['Top band',T,T,I,'',1,14,16,80,'band'],
+sticky:['Sticky note','#ffe98a','#ffdf5e','#3a2f05','#e0bd2c',1,2,0,96],
+minimal:['Minimal',T,T,I,'transparent',0,12,24,40],
+holo:['Hologram','#1fd8ff','#c05cff','#ffffff','#bdf3ff',1,16,14,34,'glow']
+};
+const pick=(k,d)=>opt[k]??=d;
+for(const [k,d] of Object.entries({card:true,feed:true,playbar:true,motion:0,feedGlass:true,feedBlur:22,feedAlpha:60,profile:'neon',cardBlur:10,cardAlpha:72,cardBorder:3,cardRadius:16,cardWidth:332,nameAuto:true,nameColor:'#ffb454',edgeAuto:true,edgeColor:'#5b6cf0'}))pick(k,d);
+const save=()=>{try{localStorage.setItem('cv-opt2',JSON.stringify(opt))}catch{}};
+const make=(tag,props={},...kids)=>{const el=Object.assign(document.createElement(tag),props);el.append(...kids);return el};
+const box=$('info');let open=null;
+
+window.showCommit=c=>{
+  open=c;
+  const p=CARDS[opt.profile]??CARDS.glass,[,bg,bg2,ink,edgeDefault,,,,,extra]=p;
+  const dark=ink===I?getComputedStyle(document.documentElement).colorScheme==='dark':parseInt(ink.slice(1,3),16)>128;
+  const name=opt.nameAuto?randomColor(c.author,dark?72:36):opt.nameColor,edge=opt.edgeAuto?(edgeDefault||c.col):opt.edgeColor;
+  const mix=x=>`color-mix(in srgb,${x} ${opt.cardAlpha}%,transparent)`;
+  box.style.cssText=`width:min(${opt.cardWidth}px,90vw);color:${ink};background:linear-gradient(150deg,${mix(bg)},${mix(bg2)});backdrop-filter:blur(${opt.cardBlur}px) saturate(1.3);border-width:${opt.cardBorder}px;border-color:${edge};border-radius:${opt.cardRadius}px;`
+    +(extra==='glow'?`box-shadow:0 0 24px ${edge};`:'')+(extra==='mono'?'font-family:Consolas,monospace;':'')+(extra==='dashed'?'border-style:dashed;':'')
+    +(extra==='stripe'?`border-left:8px solid ${c.col};`:'')+(extra==='band'?`border-top:10px solid ${c.col};`:'');
+  const [title,...rest]=c.message.trim().split('\n'),body=rest.join('\n').trim();
+  const close=make('button',{className:'x',textContent:'×',title:'Close',onclick:()=>box.hidden=true});
+  const face=make('span',{className:'face',textContent:c.author.slice(0,2).toUpperCase()});face.style.color=name;
+  const who=make('b',{textContent:c.author});who.style.color=name;
+  const branch=make('span',{textContent:R[c.row].name});branch.style.color=randomColor(R[c.row].name,dark?72:36);
+  const sha=make('button',{textContent:c.sha.slice(0,10),title:'Copy commit id',onclick:()=>navigator.clipboard.writeText(c.sha).then(()=>sha.textContent='Copied')});
+  const chips=make('div',{className:'chips2'},branch,sha);
+  if(c.parents.length>1)chips.append(make('span',{textContent:'Merge commit'}));
+  box.replaceChildren(make('header',{},face,make('div',{className:'who'},who,make('small',{textContent:c.date.toLocaleString()})),close),chips,make('h4',{textContent:title}));
+  if(body)box.append(make('p',{textContent:body}));
+  const repo=$('repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/$/g,'');
+  if(saved&&repo){const l=make('a',{href:`https://github.com/${repo}/commit/${c.sha}`,target:'_blank',rel:'noopener',textContent:'Open on GitHub'});l.style.color=name;box.append(l)}
+};
+
+const fold=make('button',{id:'fold'});
+fold.innerHTML='<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 5 5-5"/></svg>';
+fold.onclick=()=>{opt.playbar=!opt.playbar;$('side').querySelector('[data-show=playbar]').checked=opt.playbar;changed()};
+$('play').parentNode.style.paddingRight='46px';
+document.body.append(fold);
+
+const apply=()=>{
+  fold.title=(opt.playbar?'Hide':'Show')+' play bar';fold.setAttribute('aria-label',fold.title);fold.setAttribute('aria-expanded',opt.playbar);
+  const feed=$('feed'),glass=opt.feedGlass&&opt.feed;
+  feed.style.display=opt.feed?'':'none';
+  $('play').parentNode.style.display=opt.playbar?'':'none';
+  Object.assign(feed.style,{position:'relative',zIndex:2,marginTop:glass?-feed.offsetHeight+'px':'',
+    background:glass?`color-mix(in srgb,var(--card) ${opt.feedAlpha}%,transparent)`:'',backdropFilter:glass?`blur(${opt.feedBlur}px)`:''});
+  if(!opt.card)box.hidden=true;else if(!box.hidden&&open)showCommit(open);
+};
+const changed=()=>{save();apply()};
+const heading=t=>make('h3',{textContent:t});
+const check=(k,label)=>{const i=make('input',{type:'checkbox',checked:opt[k]});i.dataset.show=k;i.onchange=()=>{opt[k]=i.checked;changed()};return make('label',{},i,' '+label)};
+const sliders={};
+const slider=(k,label,min,max)=>{
+  const i=make('input',{type:'range',min,max,value:opt[k]}),v=make('small',{textContent:opt[k]});
+  i.setAttribute('aria-label',label);i.oninput=()=>{opt[k]=+i.value;v.textContent=i.value;changed()};
+  sliders[k]=()=>{i.value=opt[k];v.textContent=opt[k]};
+  return make('span',{},label+' ',i,v);
+};
+const colour=(auto,key,label,autoLabel)=>{
+  const i=make('input',{type:'color',value:opt[key]});i.setAttribute('aria-label',label);
+  const a=check(auto,autoLabel);
+  i.oninput=()=>{opt[key]=i.value;opt[auto]=false;a.firstChild.checked=false;changed()};
+  return make('span',{},label+' ',i,a);
+};
+const select=make('select');
+for(const [k,p] of Object.entries(CARDS))select.add(new Option(p[0],k));
+select.value=opt.profile;
+select.oninput=()=>{
+  const p=CARDS[opt.profile=select.value];
+  [opt.cardBorder,opt.cardRadius,opt.cardBlur,opt.cardAlpha]=p.slice(5,9);
+  opt.nameAuto=opt.edgeAuto=true;
+  for(const el of document.querySelectorAll('[data-auto]'))el.checked=true;
+  Object.values(sliders).forEach(f=>f());changed();
+};
+const step=(label,by)=>make('button',{textContent:label,title:(by<0?'Previous':'Next')+' card profile',onclick:()=>{select.selectedIndex=(select.selectedIndex+by+select.length)%select.length;select.oninput()}});
+const names=colour('nameAuto','nameColor','Name colour','Auto'),edges=colour('edgeAuto','edgeColor','Border colour','Auto');
+for(const el of [names,edges])el.querySelector('[type=checkbox]').dataset.auto=1;
+
+const about=$('side').querySelector('.about').previousElementSibling;
+about.before(
+  heading('Show'),check('feed','Commit feed'),check('playbar','Play / pause bar'),check('card','Commit details on click'),
+  heading('Motion'),slider('motion','Motion blur',0,100),
+  heading('Commit feed'),check('feedGlass','Glass blur over the graph'),slider('feedBlur','Blur',0,40),slider('feedAlpha','Opacity',0,100),
+  heading('Commit details card'),make('span',{},make('b',{className:'name',textContent:'Profile'}),step('<',-1),select,step('>',1)),
+  slider('cardBlur','Blur',0,40),slider('cardAlpha','Opacity',0,100),slider('cardBorder','Border',0,6),slider('cardRadius','Corners',0,32),slider('cardWidth','Width',260,520),names,edges
+);
+$('size').addEventListener('input',apply);
+addEventListener('resize',apply);
+apply();
+
+// motion blur: each frame keeps a fading share of the ones before it
+const trail=document.createElement('canvas'),t2=trail.getContext('2d'),inner=frame;
+let before=0;
+frame=function(now){
+  inner(now);
+  const dt=Math.min(.05,Math.max(0,(now-before)/1000));before=now;
+  if(!opt.motion){trail.width=0;return}
+  const fresh=trail.width!==cv.width||trail.height!==cv.height;
+  if(fresh){trail.width=cv.width;trail.height=cv.height}
+  const keep=fresh?0:Math.pow(opt.motion/100*.86,dt*60);
+  // trail = keep * trail + (1 - keep) * current frame
+  t2.globalCompositeOperation='destination-out';t2.globalAlpha=1-keep;t2.fillStyle='#000';t2.fillRect(0,0,trail.width,trail.height);
+  t2.globalCompositeOperation='lighter';t2.drawImage(cv,0,0);
+  g.save();g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='copy';g.drawImage(trail,0,0);g.restore();
+};
+}
+</script>
+<style>
+/* thin, rounded, theme-coloured scrollbars without arrow buttons */
+*{scrollbar-width:auto!important;scrollbar-color:auto!important}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-button{display:none}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--ink) 22%,transparent);border:2px solid transparent;border-radius:8px;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background-color:var(--accent)}
+#render::-webkit-scrollbar-track{margin:18px 0}
+html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}
+</style>
 </body>
 </html>
