@@ -1,4 +1,3 @@
-# GitVeins
 
 <p align="center">
   <img src="https://github.com/GitTimeline/GitVeins/blob/main/Icon%20&%20License/icon.ico?raw=true" width="128" alt="GitVeins logo">
